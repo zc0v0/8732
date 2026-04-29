@@ -13,7 +13,13 @@ class Game:
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         pygame.display.set_caption('贪吃蛇游戏')
         self.clock = pygame.time.Clock()
-        self.font = pygame.font.SysFont('arial', 35)
+        try:
+            self.font = pygame.font.SysFont('microsoftyahei', 35)
+        except:
+            try:
+                self.font = pygame.font.SysFont('simsun', 35)
+            except:
+                self.font = pygame.font.Font(None, 35)
         
         self.snake = Snake()
         self.food = Food()
@@ -36,7 +42,7 @@ class Game:
                 if event.key == pygame.K_RIGHT:
                     self.snake.change_direction('RIGHT')
                 
-                if self.game_over and event.key == pygame.K_r:
+                if self.game_over and (event.key == pygame.K_r or event.key == pygame.K_R):
                     self.restart()
 
     def update(self):
