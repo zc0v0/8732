@@ -1,7 +1,9 @@
 import pygame
 from config import (
-    SCREEN_WIDTH, SCREEN_HEIGHT, BLOCK_SIZE, DIFFICULTIES,
-    BLACK, WHITE, YELLOW, DARK_GRAY, LIGHT_GRAY, GREEN, RED, ORANGE, CYAN
+    SCREEN_WIDTH, SCREEN_HEIGHT, BLOCK_SIZE,
+    EASY_SPEED, MEDIUM_SPEED, HARD_SPEED,
+    BLACK, WHITE, RED, GREEN, DARK_GREEN,
+    YELLOW, GRAY, LIGHT_GRAY, ORANGE, PURPLE
 )
 from snake import Snake
 from food import Food
@@ -15,180 +17,125 @@ class Game:
         self.clock = pygame.time.Clock()
         
         try:
-            self.font_large = pygame.font.SysFont('microsoftyahei', 60)
-            self.font_medium = pygame.font.SysFont('microsoftyahei', 40)
-            self.font_small = pygame.font.SysFont('microsoftyahei', 28)
+            self.font = pygame.font.SysFont('microsoftyahei', 35)
+            self.small_font = pygame.font.SysFont('microsoftyahei', 28)
         except:
             try:
-                self.font_large = pygame.font.SysFont('simsun', 60)
-                self.font_medium = pygame.font.SysFont('simsun', 40)
-                self.font_small = pygame.font.SysFont('simsun', 28)
+                self.font = pygame.font.SysFont('simsun', 35)
+                self.small_font = pygame.font.SysFont('simsun', 28)
             except:
-                self.font_large = pygame.font.Font(None, 60)
-                self.font_medium = pygame.font.Font(None, 40)
-                self.font_small = pygame.font.Font(None, 28)
+                self.font = pygame.font.Font(None, 35)
+                self.small_font = pygame.font.Font(None, 28)
         
-        self.difficulty = 'normal'
-        self.game_state = 'menu'
-        self.selected_menu = 0
-        self.menu_items = ['开始游戏', '选择难度', '退出游戏']
-        self.difficulty_items = ['简单', '中等', '困难', '返回']
-        self.selected_difficulty = 1
-        
-        self.snake = Snake()
-        self.food = Food()
+        self.snake = None
+        self.food = None
         self.score = 0
-        self.high_score = 0
         self.game_over = False
         self.running = True
+        self.difficulty = None
+        self.speed = MEDIUM_SPEED
+        self.game_started = False
 
-    def get_speed(self):
-        return DIFFICULTIES[self.difficulty]['speed']
-
-    def draw_background(self):
-        self.screen.fill(DARK_GRAY)
+    def draw_grid(self):
+        self.screen.fill(GRAY)
         for x in range(0, SCREEN_WIDTH, BLOCK_SIZE):
             pygame.draw.line(self.screen, LIGHT_GRAY, (x, 0), (x, SCREEN_HEIGHT), 1)
         for y in range(0, SCREEN_HEIGHT, BLOCK_SIZE):
             pygame.draw.line(self.screen, LIGHT_GRAY, (0, y), (SCREEN_WIDTH, y), 1)
 
-    def draw_text(self, text, font, color, x, y, center=False):
-        text_surface = font.render(text, True, color)
-        text_rect = text_surface.get_rect()
-        if center:
-            text_rect.center = (x, y)
-            self.screen.blit(text_surface, text_rect)
-        else:
-            self.screen.blit(text_surface, (x, y))
-
-    def draw_button(self, text, x, y, width, height, color, hover_color, is_selected=False):
-        mouse = pygame.mouse.get_pos()
-        button_rect = pygame.Rect(x, y, width, height)
+    def show_difficulty_menu(self):
+        self.draw_grid()
         
-        if button_rect.collidepoint(mouse) or is_selected:
-            pygame.draw.rect(self.screen, hover_color, button_rect)
-            pygame.draw.rect(self.screen, WHITE, button_rect, 3)
-        else:
-            pygame.draw.rect(self.screen, color, button_rect)
-            pygame.draw.rect(self.screen, LIGHT_GRAY, button_rect, 2)
+        title = self.font.render('选择难度', True, YELLOW)
+        title_rect = title.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 120))
+        self.screen.blit(title, title_rect)
         
-        self.draw_text(text, self.font_small, WHITE, x + width // 2, y + height // 2, center=True)
-        return button_rect
+        easy_text = self.small_font.render('1. 简单模式 (慢速)', True, GREEN)
+        easy_rect = easy_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 40))
+        self.screen.blit(easy_text, easy_rect)
+        
+        medium_text = self.small_font.render('2. 中等模式 (推荐)', True, ORANGE)
+        medium_rect = medium_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 10))
+        self.screen.blit(medium_text, medium_rect)
+        
+        hard_text = self.small_font.render('3. 困难模式 (快速)', True, RED)
+        hard_rect = hard_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 60))
+        self.screen.blit(hard_text, hard_rect)
+        
+        hint_text = self.small_font.render('按数字键 1-3 或 方向键选择，回车键确认', True, WHITE)
+        hint_rect = hint_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 130))
+        self.screen.blit(hint_text, hint_rect)
+        
+        pygame.display.update()
 
-    def handle_menu_events(self):
+    def handle_difficulty_selection(self):
+        selected = 1
+        
+        while self.running and not self.game_started:
+            self.show_difficulty_menu()
+            
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    self.running = False
+                    return
+                
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_1:
+                        self.speed = EASY_SPEED
+                        self.difficulty = '简单'
+                        self.game_started = True
+                    elif event.key == pygame.K_2:
+                        self.speed = MEDIUM_SPEED
+                        self.difficulty = '中等'
+                        self.game_started = True
+                    elif event.key == pygame.K_3:
+                        self.speed = HARD_SPEED
+                        self.difficulty = '困难'
+                        self.game_started = True
+                    elif event.key == pygame.K_UP:
+                        selected = 1 if selected <= 1 else selected - 1
+                    elif event.key == pygame.K_DOWN:
+                        selected = 3 if selected >= 3 else selected + 1
+                    elif event.key == pygame.K_RETURN:
+                        if selected == 1:
+                            self.speed = EASY_SPEED
+                            self.difficulty = '简单'
+                        elif selected == 2:
+                            self.speed = MEDIUM_SPEED
+                            self.difficulty = '中等'
+                        elif selected == 3:
+                            self.speed = HARD_SPEED
+                            self.difficulty = '困难'
+                        self.game_started = True
+            
+            self.clock.tick(30)
+        
+        if self.game_started:
+            self.snake = Snake()
+            self.food = Food()
+
+    def handle_events(self):
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
             
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_UP:
-                    self.selected_menu = (self.selected_menu - 1) % len(self.menu_items)
-                if event.key == pygame.K_DOWN:
-                    self.selected_menu = (self.selected_menu + 1) % len(self.menu_items)
-                if event.key == pygame.K_RETURN or event.key == pygame.K_SPACE:
-                    self.execute_menu_action()
-            
-            if event.type == pygame.MOUSEBUTTONDOWN:
-                mouse = pygame.mouse.get_pos()
-                button_y = 250
-                for i, item in enumerate(self.menu_items):
-                    button_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, button_y, 200, 60)
-                    if button_rect.collidepoint(mouse):
-                        self.selected_menu = i
-                        self.execute_menu_action()
-                        break
-                    button_y += 80
-
-    def execute_menu_action(self):
-        if self.selected_menu == 0:
-            self.start_game()
-        elif self.selected_menu == 1:
-            self.game_state = 'difficulty'
-        elif self.selected_menu == 2:
-            self.running = False
-
-    def handle_difficulty_events(self):
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                self.running = False
-            
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_UP:
-                    self.selected_difficulty = (self.selected_difficulty - 1) % len(self.difficulty_items)
-                if event.key == pygame.K_DOWN:
-                    self.selected_difficulty = (self.selected_difficulty + 1) % len(self.difficulty_items)
-                if event.key == pygame.K_RETURN or event.key == pygame.K_SPACE:
-                    self.execute_difficulty_action()
-            
-            if event.type == pygame.MOUSEBUTTONDOWN:
-                mouse = pygame.mouse.get_pos()
-                button_y = 200
-                for i, item in enumerate(self.difficulty_items):
-                    button_rect = pygame.Rect(SCREEN_WIDTH // 2 - 100, button_y, 200, 60)
-                    if button_rect.collidepoint(mouse):
-                        self.selected_difficulty = i
-                        self.execute_difficulty_action()
-                        break
-                    button_y += 80
-
-    def execute_difficulty_action(self):
-        if self.selected_difficulty == 0:
-            self.difficulty = 'easy'
-            self.game_state = 'menu'
-        elif self.selected_difficulty == 1:
-            self.difficulty = 'normal'
-            self.game_state = 'menu'
-        elif self.selected_difficulty == 2:
-            self.difficulty = 'hard'
-            self.game_state = 'menu'
-        elif self.selected_difficulty == 3:
-            self.game_state = 'menu'
-
-    def handle_game_events(self):
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                self.running = False
-            
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_UP:
-                    self.snake.change_direction('UP')
-                if event.key == pygame.K_DOWN:
-                    self.snake.change_direction('DOWN')
-                if event.key == pygame.K_LEFT:
-                    self.snake.change_direction('LEFT')
-                if event.key == pygame.K_RIGHT:
-                    self.snake.change_direction('RIGHT')
-                if event.key == pygame.K_ESCAPE:
-                    self.game_state = 'paused'
+                if not self.game_over:
+                    if event.key == pygame.K_UP:
+                        self.snake.change_direction('UP')
+                    if event.key == pygame.K_DOWN:
+                        self.snake.change_direction('DOWN')
+                    if event.key == pygame.K_LEFT:
+                        self.snake.change_direction('LEFT')
+                    if event.key == pygame.K_RIGHT:
+                        self.snake.change_direction('RIGHT')
                 
                 if self.game_over:
-                    if event.unicode and event.unicode.lower() == 'r':
+                    if event.key == pygame.K_r or event.unicode.lower() == 'r':
                         self.restart()
-                    elif event.unicode and event.unicode.lower() == 'm':
-                        self.game_state = 'menu'
-                        self.game_over = False
-
-    def handle_pause_events(self):
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                self.running = False
-            
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE or event.key == pygame.K_SPACE:
-                    self.game_state = 'playing'
-                if event.key == pygame.K_m:
-                    self.game_state = 'menu'
-                    self.game_over = False
-
-    def start_game(self):
-        self.snake = Snake()
-        self.food = Food()
-        self.score = 0
-        self.game_over = False
-        self.game_state = 'playing'
 
     def update(self):
-        if self.game_over or self.game_state != 'playing':
+        if self.game_over:
             return
         
         self.snake.move()
@@ -197,13 +144,9 @@ class Game:
         
         if head[0] < 0 or head[0] >= SCREEN_WIDTH or head[1] < 0 or head[1] >= SCREEN_HEIGHT:
             self.game_over = True
-            if self.score > self.high_score:
-                self.high_score = self.score
         
         if self.snake.check_self_collision():
             self.game_over = True
-            if self.score > self.high_score:
-                self.high_score = self.score
         
         food_pos = self.food.get_position()
         if head[0] == food_pos[0] and head[1] == food_pos[1]:
@@ -212,51 +155,8 @@ class Game:
         else:
             self.snake.shrink()
 
-    def draw_menu(self):
-        self.screen.fill(DARK_GRAY)
-        
-        self.draw_text('贪吃蛇游戏', self.font_large, GREEN, SCREEN_WIDTH // 2, 100, center=True)
-        self.draw_text('使用方向键控制，ESC暂停', self.font_small, YELLOW, SCREEN_WIDTH // 2, 170, center=True)
-        
-        button_y = 250
-        for i, item in enumerate(self.menu_items):
-            self.draw_button(item, SCREEN_WIDTH // 2 - 100, button_y, 200, 60, 
-                            LIGHT_GRAY, ORANGE, is_selected=(i == self.selected_menu))
-            button_y += 80
-        
-        self.draw_text(f'当前难度: {DIFFICULTIES[self.difficulty]["name"]}', self.font_small, CYAN, 
-                       SCREEN_WIDTH // 2, 520, center=True)
-        
-        if self.high_score > 0:
-            self.draw_text(f'最高分: {self.high_score}', self.font_small, YELLOW,
-                          SCREEN_WIDTH // 2, 560, center=True)
-        
-        pygame.display.update()
-
-    def draw_difficulty_menu(self):
-        self.screen.fill(DARK_GRAY)
-        
-        self.draw_text('选择难度', self.font_large, GREEN, SCREEN_WIDTH // 2, 100, center=True)
-        
-        button_y = 200
-        for i, item in enumerate(self.difficulty_items):
-            is_current = False
-            if i == 0 and self.difficulty == 'easy':
-                is_current = True
-            elif i == 1 and self.difficulty == 'normal':
-                is_current = True
-            elif i == 2 and self.difficulty == 'hard':
-                is_current = True
-            
-            self.draw_button(item + (' (当前)' if is_current else ''), 
-                            SCREEN_WIDTH // 2 - 100, button_y, 200, 60, 
-                            LIGHT_GRAY, ORANGE, is_selected=(i == self.selected_difficulty))
-            button_y += 80
-        
-        pygame.display.update()
-
-    def draw_game(self):
-        self.draw_background()
+    def draw(self):
+        self.draw_grid()
         
         self.snake.draw(self.screen)
         self.food.draw(self.screen)
@@ -266,40 +166,34 @@ class Game:
         if self.game_over:
             self.show_game_over()
         
-        if self.game_state == 'paused':
-            self.show_pause()
-        
         pygame.display.update()
 
     def show_score(self):
-        score_text = self.font_small.render(f'分数: {self.score}', True, YELLOW)
+        score_text = self.font.render(f'分数: {self.score}', True, YELLOW)
         self.screen.blit(score_text, [10, 10])
         
-        high_score_text = self.font_small.render(f'最高分: {self.high_score}', True, CYAN)
-        self.screen.blit(high_score_text, [10, 45])
-        
-        difficulty_text = self.font_small.render(f'难度: {DIFFICULTIES[self.difficulty]["name"]}', True, ORANGE)
-        self.screen.blit(difficulty_text, [SCREEN_WIDTH - 150, 10])
+        diff_text = self.small_font.render(f'难度: {self.difficulty}', True, ORANGE)
+        self.screen.blit(diff_text, [10, 50])
 
     def show_game_over(self):
         overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 180))
         self.screen.blit(overlay, (0, 0))
         
-        self.draw_text('游戏结束!', self.font_large, RED, SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 80, center=True)
-        self.draw_text(f'最终分数: {self.score}', self.font_medium, YELLOW, 
-                       SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2, center=True)
-        self.draw_text('按 R 重新开始 | 按 M 返回菜单', self.font_small, WHITE, 
-                       SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 60, center=True)
-
-    def show_pause(self):
-        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-        overlay.fill((0, 0, 0, 150))
-        self.screen.blit(overlay, (0, 0))
+        game_over_text = self.font.render('游戏结束!', True, RED)
+        score_text = self.font.render(f'最终分数: {self.score}', True, YELLOW)
+        restart_text = self.small_font.render('按 R 重新开始', True, WHITE)
+        exit_text = self.small_font.render('按 ESC 退出', True, LIGHT_GRAY)
         
-        self.draw_text('游戏暂停', self.font_large, CYAN, SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 40, center=True)
-        self.draw_text('按 ESC 或 空格 继续 | 按 M 返回菜单', self.font_small, WHITE, 
-                       SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 20, center=True)
+        text_rect1 = game_over_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 80))
+        text_rect2 = score_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 - 20))
+        text_rect3 = restart_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 40))
+        text_rect4 = exit_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2 + 80))
+        
+        self.screen.blit(game_over_text, text_rect1)
+        self.screen.blit(score_text, text_rect2)
+        self.screen.blit(restart_text, text_rect3)
+        self.screen.blit(exit_text, text_rect4)
 
     def restart(self):
         self.snake = Snake()
@@ -308,26 +202,12 @@ class Game:
         self.game_over = False
 
     def run(self):
+        self.handle_difficulty_selection()
+        
         while self.running:
-            if self.game_state == 'menu':
-                self.handle_menu_events()
-                self.draw_menu()
-                self.clock.tick(30)
-            
-            elif self.game_state == 'difficulty':
-                self.handle_difficulty_events()
-                self.draw_difficulty_menu()
-                self.clock.tick(30)
-            
-            elif self.game_state == 'playing':
-                self.handle_game_events()
-                self.update()
-                self.draw_game()
-                self.clock.tick(self.get_speed())
-            
-            elif self.game_state == 'paused':
-                self.handle_pause_events()
-                self.draw_game()
-                self.clock.tick(30)
+            self.handle_events()
+            self.update()
+            self.draw()
+            self.clock.tick(self.speed)
         
         pygame.quit()
